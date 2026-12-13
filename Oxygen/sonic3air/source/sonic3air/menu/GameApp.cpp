@@ -143,6 +143,8 @@ void GameApp::update(float timeElapsed)
 	{
 		// Input
 		Game::instance().updateSpecialInput(timeElapsed);
+
+		updateFullscreenResolution();
 	}
 
 	// GUI
@@ -360,6 +362,32 @@ bool GameApp::openFileBrowser()
 #else
 	return false;
 #endif
+}
+
+void GameApp::updateFullscreenResolution()
+{
+	const Configuration& config = Configuration::instance();
+	const Vec2i currentResolution = VideoOut::instance().getScreenSize();
+
+	// Don't interfere if something else (e.g. a mod) has set its own resolution
+	if (currentResolution != config.mGameScreen && currentResolution != mFullscreenResolution)
+		return;
+
+	Vec2i resolution = config.mGameScreen;
+	const Recti windowRect = FTX::screenRect();
+	if (config.mUpscaling == 5 && windowRect.height > 0)
+	{
+		// Keep the height and show more or less of the level horizontally, to match the window's aspect ratio
+		//  -> The upper limit is given by the level planes, which are 512 pixels wide
+		const int width = roundToInt((float)resolution.y * windowRect.getAspectRatio());
+		resolution.x = clamp(width, 320, 496) & ~1;
+		mFullscreenResolution = resolution;
+	}
+
+	if (resolution != currentResolution)
+	{
+		VideoOut::instance().setScreenSize(resolution);
+	}
 }
 
 void GameApp::gotoPhase(int phaseNumber)

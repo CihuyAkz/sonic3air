@@ -58,6 +58,7 @@ public:
 
 private:
 	void gotoPhase(int phaseNumber);
+	void updateFullscreenResolution();
 
 private:
 	enum class State
@@ -88,4 +89,5 @@ private:
 	GuiBase* mRemoveChild = nullptr;
 
 	Vec2i mRestoreGameResolution;
+	Vec2i mFullscreenResolution;	// Last game resolution set by the "Fullscreen" upscaling option
 };

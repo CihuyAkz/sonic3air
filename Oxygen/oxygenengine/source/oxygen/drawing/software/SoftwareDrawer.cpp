@@ -547,7 +547,25 @@ void SoftwareDrawer::performRendering(const DrawCollection& drawCollection)
 						mInternal.setupRedBlueSwappedBitmapWrapper(inputWrapper);
 					}
 
-					mInternal.mBlitter.blitRectWithScaling(outputWrapper, dc.mRect, inputWrapper, Recti(0, 0, inputWrapper.getSize().x, inputWrapper.getSize().y), Blitter::Options());
+					Recti destRect = dc.mRect;
+					Recti sourceRect(0, 0, inputWrapper.getSize().x, inputWrapper.getSize().y);
+
+					// The scaling blit does no clipping, so crop both rects in case the destination exceeds the output
+					const Vec2i outputSize = outputWrapper.getSize();
+					if (destRect.width > 0 && destRect.height > 0 && (destRect.x < 0 || destRect.y < 0 || destRect.x + destRect.width > outputSize.x || destRect.y + destRect.height > outputSize.y))
+					{
+						const int x1 = std::max(destRect.x, 0);
+						const int y1 = std::max(destRect.y, 0);
+						const int x2 = std::min(destRect.x + destRect.width, outputSize.x);
+						const int y2 = std::min(destRect.y + destRect.height, outputSize.y);
+						sourceRect.x = (x1 - destRect.x) * sourceRect.width / destRect.width;
+						sourceRect.y = (y1 - destRect.y) * sourceRect.height / destRect.height;
+						sourceRect.width = (x2 - x1) * sourceRect.width / destRect.width;
+						sourceRect.height = (y2 - y1) * sourceRect.height / destRect.height;
+						destRect = Recti(x1, y1, x2 - x1, y2 - y1);
+					}
+
+					mInternal.mBlitter.blitRectWithScaling(outputWrapper, destRect, inputWrapper, sourceRect, Blitter::Options());
 				}
 				break;
 			}

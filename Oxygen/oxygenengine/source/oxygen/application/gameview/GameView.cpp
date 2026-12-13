@@ -143,6 +143,24 @@ void GameView::updateGameViewport()
 			mGameViewport.buildRectScaleToFill(mRect);
 			break;
 		}
+
+		case 5:
+		{
+			// Fullscreen: The game is expected to adjust its resolution to the window's aspect ratio, so only a small remainder has to be cut off
+			//  -> If the difference is too large (e.g. in menus using a fixed resolution), fall back to aspect fit instead of cutting off content
+			const float gameAspect = (float)gameScreenRect.width / (float)gameScreenRect.height;
+			const float windowAspect = mRect.getAspectRatio();
+			constexpr float MIN_VISIBLE_FRACTION = 0.92f;
+			if (std::min(gameAspect, windowAspect) >= std::max(gameAspect, windowAspect) * MIN_VISIBLE_FRACTION)
+			{
+				mGameViewport.buildRectScaleToFill(mRect);
+			}
+			else
+			{
+				mGameViewport.buildRectAspectFit(mRect);
+			}
+			break;
+		}
 	}
 
 	if (config.mDevMode.mEnabled)

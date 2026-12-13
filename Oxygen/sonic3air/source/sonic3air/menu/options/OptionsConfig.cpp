@@ -159,7 +159,8 @@ void OptionsConfig::buildDisplay()
 			.addOption("Integer Scale", 1)
 			.addOption("Aspect Fit", 0)
 			.addOption("Stretch 50%", 2)
-			.addOption("Stretch 100%", 3);
+			.addOption("Stretch 100%", 3)
+			.addOption("Fullscreen", 5);
 			//.addOption("Scale To Fill", 4);	// Works, but shouldn't be an option, as it looks a bit broken
 
 		configBuilder.addSetting("Backdrop:", option::BACKDROP)
