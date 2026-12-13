@@ -1,0 +1,62 @@
+name: Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ feature/fullscreen-upscaling ]
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux build tools (needed to create the data packages)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y g++ cmake libgl1-mesa-dev libglu1-mesa-dev libasound2-dev libpulse-dev libx11-dev libxext-dev libxcomposite-dev libxxf86vm-dev libcurl4-openssl-dev
+
+      - name: Create data packages
+        run: |
+          cmake -S Oxygen/sonic3air/build/_cmake -B Oxygen/sonic3air/build/_cmake/build -DCMAKE_BUILD_TYPE=Release
+          cmake --build Oxygen/sonic3air/build/_cmake/build -j "$(nproc)"
+          cd Oxygen/sonic3air
+          mkdir -p _master_image_template/data
+          ./sonic3air_linux -pack
+          test -s enginedata.bin && test -s gamedata.bin && test -s audiodata.bin
+          # The Linux CMake build renames a zlib header inside the source tree, undo that
+          git checkout -- ../../framework/external/zlib
+
+      - name: Copy assets into the Android project
+        run: |
+          cd Oxygen/sonic3air
+          assets=build/_android/app/src/main/assets
+          mkdir -p "$assets/data"
+          cp enginedata.bin gamedata.bin audiodata.bin data/metadata.json "$assets/data/"
+          cp -r scripts "$assets/scripts"
+          sed '0,/^{/s//{\n\t"ScriptsDir": "scripts",/' _master_image_template/config.json > "$assets/config.json"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install Android SDK and NDK
+        run: |
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$sdkmanager" --licenses > /dev/null || true
+          "$sdkmanager" "platforms;android-36" "ndk;29.0.14206865"
+
+      - name: Build APK
+        run: |
+          cd Oxygen/sonic3air/build/_android
+          # Phone architectures only; optimized build, signed with the debug key so it can be installed directly
+          sed -i "s/abiFilters 'armeabi-v7a', 'arm64-v8a', 'x86', 'x86_64'/abiFilters 'armeabi-v7a', 'arm64-v8a'/" app/build.gradle
+          sed -i 's/^\(\s*\)release {/&\n\1    signingConfig signingConfigs.debug/' app/build.gradle
+          bash ./gradlew assembleRelease --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sonic3air-android-apk
+          path: Oxygen/sonic3air/build/_android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
